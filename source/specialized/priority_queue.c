@@ -152,6 +152,7 @@ CCC_priority_queue_erase(
     }
     priority_queue->root = delete_node(priority_queue, type_intruder);
     priority_queue->count--;
+    clear_node(type_intruder);
     if (allocator->allocate) {
         (void)allocator->allocate((CCC_Allocator_arguments){
             .input = struct_base(priority_queue, type_intruder),
@@ -660,13 +661,13 @@ has_valid_links(
         if (!current) {
             return CCC_FALSE;
         }
-        if (parent && child->parent != parent) {
+        if (parent && current->parent != parent) {
             return CCC_FALSE;
         }
-        if (parent && parent->child != child->parent->child) {
+        if (parent && parent->child != current->parent->child) {
             return CCC_FALSE;
         }
-        if (child->next->prev != child || child->prev->next != child) {
+        if (current->next->prev != current || current->prev->next != current) {
             return CCC_FALSE;
         }
         if (parent && (order(priority_queue, parent, current) == wrong_order)) {
