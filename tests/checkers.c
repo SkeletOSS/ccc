@@ -3,9 +3,14 @@
 
 #include "checkers.h"
 
+/** See checkers.h for declaration. */
 unsigned check_random_seed = 0;
+/** See checkers.h for declaration. */
 enum Check_result check_process_result = CHECK_PASS;
 
+/** See checkers.h for declaration. This function is defined here to avoid
+compilation bloat in test files from the fprintf function. Compilation speed
+has increased since this change, especially when running code analysis tools. */
 void
 check_print_fail_message(
     char const *const function_string,
