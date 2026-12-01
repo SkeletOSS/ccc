@@ -1692,6 +1692,11 @@ lzw_decode(SV_Str_view decode, CCC_Allocator const *const) {
     FILE *const cccz = open_cccz_file(decode);
     FILE *const copy_of_original = open_file_copy_in_output(decode);
     defer {
+        printf(
+            "Unzipped %s (%zu bytes) to output/.\n",
+            SV_begin(decode),
+            file_size(copy_of_original)
+        );
         if (cccz) {
             (void)fclose(cccz);
         }
@@ -1702,6 +1707,7 @@ lzw_decode(SV_Str_view decode, CCC_Allocator const *const) {
     if (!cccz || !copy_of_original) {
         return;
     }
+    check(file_size(cccz) % sizeof(Lzw_code) == 0);
     static struct Lzw_prefix code_table[LZW_CODE_LIMIT];
     for (Lzw_code i = 0; i < LZW_STARTING_PREFIX_COUNT; ++i) {
         code_table[i] = (struct Lzw_prefix){
@@ -2035,7 +2041,6 @@ open_cccz_file(SV_Str_view const decode) {
         return NULL;
     }
     check(cccz, (void)fprintf(stderr, "%s\n", strerror(errno)););
-    check(file_size(cccz) % sizeof(Lzw_code) == 0);
     printf("Unzip %s (%zu bytes).\n", SV_begin(decode), file_size(cccz));
     return cccz;
 }
