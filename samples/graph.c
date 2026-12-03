@@ -289,7 +289,7 @@ static SV_Str_view const quit_cmd = SV_from("q");
 static void build_graph(struct Graph *, CCC_Allocator const *);
 static void find_shortest_paths(struct Graph *);
 static bool
-found_destination(struct Graph *, struct Vertex *, CCC_Allocator const *);
+found_bfs_vertex(struct Graph *, struct Vertex *, CCC_Allocator const *);
 static void edge_construct(
     struct Graph *,
     struct Path_backtrack_cell_map const *,
@@ -502,7 +502,7 @@ build_graph(struct Graph *const graph, CCC_Allocator const *const allocator) {
         char key = (char)vertex_title;
         struct Vertex *const source = vertex_at(graph, key);
         while (vertex_degree(source) < MAX_DEGREE
-               && found_destination(graph, source, allocator)) {}
+               && found_bfs_vertex(graph, source, allocator)) {}
     }
 }
 
@@ -514,7 +514,7 @@ build_graph(struct Graph *const graph, CCC_Allocator const *const allocator) {
    The graphs also are more visually pleasing and make some sense because routes
    are formed efficiently due to the bfs. */
 static bool
-found_destination(
+found_bfs_vertex(
     struct Graph *const graph,
     struct Vertex *const source,
     CCC_Allocator const *const allocator
