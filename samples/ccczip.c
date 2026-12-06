@@ -257,13 +257,6 @@ struct Lzw_map {
 
 /*=============================   File Types   ==============================*/
 
-/* Used to help put 12 bit codes back together into a uint16_t while
-decompressing a file. */
-struct Lzw_code_accumulator {
-    /** The sliding window of bits we gain from a file. */
-    struct Bit_queue accumulator;
-};
-
 /** Type to help categorize command line arguments for algorithms. */
 enum Compression_algorithm : uint8_t {
     HUFFMAN = 0,
