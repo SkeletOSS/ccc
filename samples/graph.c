@@ -269,9 +269,10 @@ enum : Cell {
 
 static SV_Str_view const prompt_message = SV_from(
     "Enter two vertices to find the shortest path between them (i.e. "
-    "A-Z). Enter q to quit:"
+    "A-Z). Enter q to quit or n to load new graph:"
 );
 static SV_Str_view const quit_cmd = SV_from("q");
+static SV_Str_view const new_graph_command = SV_from("n");
 
 /*==========================   Prototypes  ================================= */
 
@@ -286,8 +287,11 @@ static SV_Str_view const quit_cmd = SV_from("q");
         }                                                                      \
     } while (0)
 
+static struct Graph *
+allocate_graph_cells(struct Graph *, CCC_Allocator const *);
+static struct Graph *clear_graph_cells(struct Graph *);
 static void build_graph(struct Graph *, CCC_Allocator const *);
-static void find_shortest_paths(struct Graph *);
+static void find_shortest_paths(struct Graph *, CCC_Allocator const *);
 static bool
 found_bfs_vertex(struct Graph *, struct Vertex *, CCC_Allocator const *);
 static void edge_construct(
@@ -457,16 +461,18 @@ main(int argc, char **argv) {
             1
         );
     }
-    graph.grid = calloc((size_t)flat_row_col_buffer, sizeof(Cell));
-    defer {
-        free(graph.grid);
-    }
-    if (!graph.grid) {
+    if (!allocate_graph_cells(&graph, &std_allocator)) {
         quit("allocation failure for specified graph size.\n", 1);
         return 1;
     }
+    defer {
+        (void)std_allocator.allocate((CCC_Allocator_arguments){
+            .input = graph.grid,
+            .bytes = 0,
+        });
+    }
     build_graph(&graph, &std_allocator);
-    find_shortest_paths(&graph);
+    find_shortest_paths(&graph, &std_allocator);
     printf("\n");
 }
 
@@ -773,7 +779,9 @@ random_vertex_placement(struct Graph const *const graph) {
 /*========================    Graph Solving    ==============================*/
 
 static void
-find_shortest_paths(struct Graph *const graph) {
+find_shortest_paths(
+    struct Graph *const graph, CCC_Allocator const *const allocator
+) {
     char *linepointer = NULL;
     defer {
         free(linepointer);
@@ -798,8 +806,13 @@ find_shortest_paths(struct Graph *const graph) {
                     .len = (size_t)read - 1,
                 }
             );
-            if (pr.source == 'q') {
+            if (pr.source == *SV_begin(quit_cmd)) {
                 return;
+            }
+            if (pr.source == *SV_begin(new_graph_command)) {
+                clear_graph_cells(graph);
+                build_graph(graph, allocator);
+                break;
             }
             if (!pr.source) {
                 clear_line();
@@ -1260,6 +1273,48 @@ hash_64_bits(uint64_t x) {
 
 /*===========================    Misc    ====================================*/
 
+static inline struct Graph *
+allocate_graph_cells(
+    struct Graph *const graph, CCC_Allocator const *const allocator
+) {
+    int flat_row_col_buffer = 0;
+    if (ckd_mul(&flat_row_col_buffer, graph->rows, graph->cols)) {
+        quit(
+            "multiplication of graph rows x cols for buffer allocation "
+            "overflows\n",
+            1
+        );
+        return NULL;
+    }
+    graph->grid = allocator->allocate((CCC_Allocator_arguments){
+        .input = NULL,
+        .bytes = (size_t)flat_row_col_buffer * sizeof(Cell),
+    });
+    if (!graph->grid) {
+        quit("allocation failure for specified graph size.\n", 1);
+        return NULL;
+    }
+    (void)memset(graph->grid, 0, (size_t)flat_row_col_buffer * sizeof(Cell));
+    memset(network, 0, sizeof(struct Vertex) * MAX_VERTICES);
+    return graph;
+}
+
+static inline struct Graph *
+clear_graph_cells(struct Graph *const graph) {
+    int flat_row_col_buffer = 0;
+    if (ckd_mul(&flat_row_col_buffer, graph->rows, graph->cols)) {
+        quit(
+            "multiplication of graph rows x cols for buffer allocation "
+            "overflows\n",
+            1
+        );
+        return NULL;
+    }
+    (void)memset(graph->grid, 0, (size_t)flat_row_col_buffer * sizeof(Cell));
+    memset(network, 0, sizeof(struct Vertex) * MAX_VERTICES);
+    return graph;
+}
+
 /* Parses the path request. Returns the character 'q' as the source and
    destination if the user has requested to quit. Otherwise tries to parse. If
    parsing cannot be completed an empty path request with the null terminator is
@@ -1268,6 +1323,9 @@ static struct Path_request
 parse_path_request(struct Graph *const g, SV_Str_view const r) {
     if (SV_compare(r, quit_cmd) == SV_ORDER_EQUAL) {
         return (struct Path_request){'q', 'q'};
+    }
+    if (SV_compare(r, new_graph_command) == SV_ORDER_EQUAL) {
+        return (struct Path_request){'n', 'n'};
     }
     struct Path_request res = {};
     char const end_title = (char)(BEGIN_VERTICES + g->vertices - 1);
@@ -1340,7 +1398,8 @@ help(void) {
         "algorithm.\nExample:\n./build/[debug/]bin/graph -c=111 -r=33 "
         "-v=19 -s=3\nOnce the graph is built seek the shortest path between "
         "two "
-        "uppercase vertices. Examples:\nAB\nA->B\nCtoD\nEnter 'q' to quit.\n"
+        "uppercase vertices. Examples:\nAB\nA->B\nCtoD\nEnter 'q + [ENTER]' to "
+        "quit and 'n + [ENTER]' to load a new graph.\n"
     );
     exit(0);
 }
